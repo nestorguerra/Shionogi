@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ResistAlert — Treatment-Emergent Resistance Advisor</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0e17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ResistAlert">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#0a0e17;--surface:#111827;--surface2:#1a2235;--surface3:#232d42;
+--border:#2a3550;--text:#e8ecf4;--text2:#94a3b8;--text3:#64748b;
+--accent:#38bdf8;--accent2:#818cf8;--warn:#f59e0b;--danger:#ef4444;--success:#34d399;
+--low:#34d399;--moderate:#f59e0b;--high:#ef4444;
+--radius:14px;--radius-sm:10px;
+}
+html{font-size:16px}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
+.app{max-width:480px;margin:0 auto;padding:0 0 100px}
+
+/* Header */
+.header{padding:20px 20px 16px;background:linear-gradient(135deg,#0f1729 0%,#162040 100%);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.header-brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.header-brand .logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#0a0e17}
+.header h1{font-family:'Instrument Serif',serif;font-size:22px;font-weight:400;letter-spacing:-0.3px}
+.header p{font-size:11px;color:var(--text3);margin-top:2px;letter-spacing:0.5px;text-transform:uppercase}
+
+/* Steps */
+.step{padding:20px;display:none;animation:fadeIn .3s ease}
+.step.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.step-label{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);font-weight:600;margin-bottom:6px}
+.step-title{font-family:'Instrument Serif',serif;font-size:26px;margin-bottom:16px;line-height:1.2}
+
+/* Option cards */
+.options{display:flex;flex-direction:column;gap:10px}
+.opt{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:16px 18px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:14px;-webkit-tap-highlight-color:transparent}
+.opt:active,.opt.selected{border-color:var(--accent);background:rgba(56,189,248,.07)}
+.opt .icon{width:42px;height:42px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.opt .icon.pathogen{background:rgba(239,68,68,.12);color:#ef4444}
+.opt .icon.enzyme{background:rgba(251,191,36,.12);color:#fbbf24}
+.opt .icon.drug{background:rgba(56,189,248,.12);color:#38bdf8}
+.opt .info h3{font-size:15px;font-weight:600;line-height:1.3}
+.opt .info p{font-size:12px;color:var(--text2);margin-top:2px}
+
+/* Result */
+.result-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:14px}
+.result-card .rc-header{padding:16px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+.result-card .rc-header .badge{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.badge.low{background:rgba(52,211,153,.15);color:var(--low)}
+.badge.moderate{background:rgba(245,158,11,.15);color:var(--moderate)}
+.badge.high{background:rgba(239,68,68,.15);color:var(--high)}
+.badge.unknown{background:rgba(148,163,184,.12);color:var(--text2)}
+.rc-header .rc-title{font-size:13px;font-weight:600}
+.rc-body{padding:16px 18px}
+.rc-body p{font-size:13.5px;line-height:1.65;color:var(--text2)}
+.rc-body p+p{margin-top:10px}
+.rc-body strong{color:var(--text);font-weight:600}
+
+.section-title{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--text3);font-weight:600;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* Mechanism chips */
+.mech-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.mech{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text);line-height:1.4}
+
+/* Cross-resistance */
+.cross-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cross-item{background:var(--surface2);border-radius:var(--radius-sm);padding:12px;text-align:center}
+.cross-item .drug-name{font-size:12px;font-weight:600;margin-bottom:4px}
+.cross-item .status{font-size:11px;font-weight:600}
+.cross-item .status.yes{color:var(--danger)}
+.cross-item .status.no{color:var(--success)}
+.cross-item .status.variable{color:var(--warn)}
+
+/* Strategy list */
+.strat{background:var(--surface2);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+.strat .num{width:24px;height:24px;border-radius:50%;background:rgba(56,189,248,.15);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:1px}
+.strat .strat-text{font-size:13px;line-height:1.55;color:var(--text2)}
+.strat .strat-text strong{color:var(--text)}
+
+/* Navigation */
+.nav{position:fixed;bottom:0;left:0;right:0;padding:16px 20px;background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:100;display:flex;gap:10px;justify-content:center}
+.nav .max-w{max-width:480px;width:100%;display:flex;gap:10px}
+.btn{flex:1;padding:14px;border-radius:var(--radius);border:none;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0a0e17}
+.btn-primary:active{transform:scale(.97)}
+.btn-secondary{background:var(--surface);border:1.5px solid var(--border);color:var(--text)}
+.btn:disabled{opacity:.35;pointer-events:none}
+
+/* Selection summary */
+.sel-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.sel-chip{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px}
+.sel-chip .dot{width:6px;height:6px;border-radius:50%}
+
+/* Ref */
+.ref{margin-top:24px;padding:14px 16px;background:var(--surface);border-radius:var(--radius-sm);border:1px solid var(--border)}
+.ref p{font-size:11px;color:var(--text3);line-height:1.5}
+.ref a{color:var(--accent);text-decoration:none}
+
+/* Risk meter */
+.risk-meter{margin:16px 0;height:6px;background:var(--surface3);border-radius:3px;overflow:hidden;position:relative}
+.risk-meter .fill{height:100%;border-radius:3px;transition:width .6s ease}
+.risk-meter .fill.low{width:25%;background:var(--low)}
+.risk-meter .fill.moderate{width:55%;background:var(--moderate)}
+.risk-meter .fill.high{width:85%;background:var(--high)}
+.risk-meter .fill.unknown{width:15%;background:var(--text3)}
+
+.rate-text{font-size:22px;font-weight:700;font-family:'Instrument Serif',serif}
+.rate-text.low{color:var(--low)}
+.rate-text.moderate{color:var(--moderate)}
+.rate-text.high{color:var(--high)}
+.rate-text.unknown{color:var(--text3)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<div class="header">
+<div class="header-brand">
+<div class="logo">RA</div>
+<div><h1>ResistAlert</h1></div>
+</div>
+<p>Treatment-Emergent Resistance Advisor &middot; Falcone et al. CMI 2026</p>
+</div>
+
+<!-- Step 1: Pathogen -->
+<div class="step active" id="step1">
+<div class="step-label">Paso 1 de 3</div>
+<div class="step-title">Selecciona el patógeno</div>
+<div class="options" id="pathogenOpts"></div>
+</div>
+
+<!-- Step 2: Carbapenemase -->
+<div class="step" id="step2">
+<div class="step-label">Paso 2 de 3</div>
+<div class="step-title">Tipo de carbapenemasa</div>
+<div class="options" id="enzymeOpts"></div>
+</div>
+
+<!-- Step 3: Antibiotic -->
+<div class="step" id="step3">
+<div class="step-label">Paso 3 de 3</div>
+<div class="step-title">Antibiótico administrado</div>
+<div class="options" id="drugOpts"></div>
+</div>
+
+<!-- Results -->
+<div class="step" id="stepResult">
+<div class="step-label">Resultado</div>
+<div class="step-title">Evaluación de riesgo</div>
+<div class="sel-summary" id="selSummary"></div>
+<div id="resultContent"></div>
+</div>
+
+<div class="nav"><div class="max-w">
+<button class="btn btn-secondary" id="btnBack" disabled onclick="goBack()">← Atrás</button>
+<button class="btn btn-primary" id="btnNext" disabled onclick="goNext()">Siguiente →</button>
+</div></div>
+</div>
+
+<script>
+const DB = {
+  pathogens: [
+    {id:'kp',name:'Klebsiella pneumoniae',desc:'Enterobacterales — principal en KPC',icon:'🦠'},
+    {id:'ec',name:'Escherichia coli',desc:'Enterobacterales — frecuente en NDM',icon:'🧫'},
+    {id:'other_entero',name:'Otras Enterobacterales',desc:'Providencia, Enterobacter, etc.',icon:'🔬'}
+  ],
+  enzymes: [
+    {id:'kpc',name:'KPC',desc:'Klebsiella pneumoniae carbapenemase (KPC-2, KPC-3 y variantes)',icon:'⚙️',pathogens:['kp','other_entero']},
+    {id:'ndm',name:'NDM',desc:'New Delhi metallo-β-lactamase (NDM-5 más frecuente)',icon:'🧬',pathogens:['ec','kp','other_entero']},
+    {id:'oxa48',name:'OXA-48-like',desc:'Incluye OXA-181 y variantes',icon:'🔗',pathogens:['kp','other_entero']},
+    {id:'kpc_oxa',name:'KPC + OXA-181',desc:'Coproducción de doble carbapenemasa',icon:'⚠️',pathogens:['kp']},
+    {id:'ampc',name:'AmpC',desc:'β-lactamasa cromosómica o plasmídica (CMY)',icon:'🔧',pathogens:['ec','other_entero']}
+  ],
+  drugs: [
+    {id:'caz_avi',name:'Ceftazidima/Avibactam',desc:'CAZ/AVI — BL/BLI serina',icon:'💊'},
+    {id:'mvb',name:'Meropenem/Vaborbactam',desc:'MVB — carbapenémico + boronato',icon:'💊'},
+    {id:'imi_rel',name:'Imipenem/Relebactam',desc:'IMI/REL — carbapenémico + diazabiciclooctano',icon:'💊'},
+    {id:'fdc',name:'Cefiderocol',desc:'FDC — cefalosporina siderófora',icon:'💊'},
+    {id:'atm_avi',name:'Aztreonam/Avibactam',desc:'ATM/AVI — monobactámico + BLI',icon:'💊'}
+  ],
+  results: {
+    // CAZ/AVI
+    'kpc|caz_avi':{
+      risk:'high',riskLabel:'ALTO',rate:'2–14%',
+      cases:'248 casos reportados globalmente',
+      geo:'Distribución mundial (EE.UU., Italia, España, Grecia, China, etc.)',
+      mechs:['Mutaciones Ω-loop en KPC-2/KPC-3 (ej. D179Y → KPC-31)','Mutaciones en porinas OmpK35/OmpK36','Mutaciones en PBP2/PBP3','Aumento expresión blaKPC','Mutaciones en porina LamB','Actualmente >240 variantes KPC descritas'],
+      cross:{fdc:'Frecuente',mvb:'Generalmente sensible*',imi_rel:'Generalmente sensible*',atm_avi:'Variable'},
+      crossNote:'*Las variantes KPC con Ω-loop (ej. KPC-31) restauran sensibilidad a meropenem, pero pueden re-adquirir resistencia bajo presión de carbapenémicos. No usar carbapenémico solo.',
+      context:'La resistencia emergente a CAZ/AVI en productores de KPC es el fenómeno mejor documentado. La mutación más frecuente es D179Y (KPC-31), que paradójicamente restaura sensibilidad a meropenem. Se ha descrito tanto en monoterapia como en terapia combinada. La tasa de curación clínica en infecciones con KPC resistente a CAZ/AVI es ~74.6%, con fallo clínico en 30–35% de los casos.',
+      combo:'Resistencia descrita tanto en mono como en combinación'
+    },
+    'ndm|caz_avi':{
+      risk:'low',riskLabel:'BAJO',rate:'N/A',
+      cases:'CAZ/AVI no tiene actividad intrínseca frente a MBL (NDM)',
+      geo:'—',
+      mechs:['CAZ/AVI no inhibe metalo-β-lactamasas','Se usa en combinación con aztreonam (CAZ/AVI + ATM) frente a NDM'],
+      cross:{},
+      crossNote:'CAZ/AVI sola no es activa frente a NDM. El riesgo de resistencia emergente aplica a la combinación CAZ/AVI+ATM → ver ATM/AVI.',
+      context:'Las metalo-β-lactamasas como NDM no son inhibidas por avibactam. CAZ/AVI se usa combinada con aztreonam para cubrir productores de NDM.',
+      combo:'No aplica como monoterapia'
+    },
+    'kpc|mvb':{
+      risk:'low',riskLabel:'BAJO',rate:'2–5%',
+      cases:'2 casos clínicos de resistencia emergente reportados',
+      geo:'EE.UU. e Italia',
+      mechs:['Truncamiento de porinas OmpK35/OmpK36','Aumento del número de copias de blaKPC','Inserción IS5 en OmpK36','Variantes KPC con transposón Tn4401'],
+      cross:{caz_avi:'Frecuente',imi_rel:'Posible',fdc:'Frecuente'},
+      crossNote:'De 116 aislados KPC-Kp analizados, 19 (16%) mostraron CMI de MVB no sensible, frecuentemente con resistencia cruzada a FDC y/o CAZ/AVI.',
+      context:'La resistencia emergente a MVB es menos frecuente que a CAZ/AVI. Los 2 casos reportados incluyen un paciente inmunosuprimido que desarrolló resistencia secuencial a CAZ/AVI y luego a MVB, y un caso con infección abdominal/respiratoria (sitios de penetración reducida).',
+      combo:'1 caso en monoterapia, 1 en combinación'
+    },
+    'kpc|imi_rel':{
+      risk:'low',riskLabel:'BAJO',rate:'Casos aislados',
+      cases:'1 caso clínico de resistencia emergente reportado',
+      geo:'Italia',
+      mechs:['Sobreexpresión de KPC','Mutaciones en OmpK35/OmpK36','Coproducción de OXA-181 (en cepas KPC+OXA)'],
+      cross:{mvb:'Posible',caz_avi:'Frecuente',fdc:'Frecuente'},
+      crossNote:'Se reportaron 78 aislados K. pneumoniae co-productores de KPC + OXA-181 resistentes a IMI/REL y MVB, la mayoría también resistentes a CAZ/AVI y FDC.',
+      context:'La evidencia de resistencia emergente a IMI/REL es muy limitada (1 caso clínico en paciente crítico con bacteriemia por KPC-Kp expuesto previamente a CAZ/AVI). La heterorresistencia a IMI/REL se ha encontrado en ~26% de aislados CRE.',
+      combo:'Reportado en monoterapia'
+    },
+    'ndm|fdc':{
+      risk:'moderate',riskLabel:'MODERADO',rate:'Reportes crecientes',
+      cases:'12 casos clínicos reportados (mayoría NDM, 2 KPC)',
+      geo:'EE.UU. y Europa',
+      mechs:['Truncamiento/sustituciones en CirA (receptor de sideróforo)','Alteraciones en transporte TonB-dependiente','Aumento del número de copias de blaNDM-5','Mutaciones en PBP3','Alteraciones en Fiu/FepA','Fenotipo de colonia pequeña (small-colony variant)'],
+      cross:{atm_avi:'Variable',caz_avi:'Variable'},
+      crossNote:'Algunos aislados que fallan a FDC retienen sensibilidad a ATM/AVI o CAZ/AVI, pero FDC, ceftazidima y aztreonam comparten diana en PBP3, lo que aumenta riesgo de resistencia cruzada.',
+      context:'La resistencia emergente a FDC se asocia principalmente a productores de NDM. La presencia de genes MBL se asocia con desarrollo rápido de resistencia bajo presión selectiva de FDC (inserción de transposón en tonB). El fenotipo de colonia pequeña puede dificultar la erradicación. Fallo clínico en 55.5% (5/9) de los casos con resultado reportado.',
+      combo:'Descrito tanto en mono como en combinación'
+    },
+    'kpc|fdc':{
+      risk:'low',riskLabel:'BAJO',rate:'2 casos reportados',
+      cases:'Infrecuente en KPC',
+      geo:'Europa',
+      mechs:['Mutaciones en KPC (variantes Ω-loop con resistencia cruzada desde CAZ/AVI)','Mutaciones en EnvZ (sensor histidina quinasa)'],
+      cross:{caz_avi:'Frecuente (bidireccional)'},
+      crossNote:'La resistencia cruzada FDC↔CAZ/AVI es frecuente en variantes KPC, especialmente las que tienen mutaciones en Ω-loop.',
+      context:'La resistencia a FDC en productores de KPC es infrecuente como mecanismo emergente primario, pero puede aparecer como resistencia cruzada desde variantes KPC seleccionadas por CAZ/AVI.',
+      combo:'Reportado en combinación'
+    },
+    'ndm|atm_avi':{
+      risk:'moderate',riskLabel:'MODERADO — E. coli NDM-5',rate:'3 casos reportados + 12 aislados (sin datos de exposición)',
+      cases:'Casos en E. coli NDM-5 (ST361 y otros)',
+      geo:'EE.UU. y Singapur',
+      mechs:['Mutaciones en PBP3 (ej. A417V)','Mutaciones en CMY (ej. CMY-145: L139R, N366Y)','Resistencia emergente desde sensibilidad reducida basal'],
+      cross:{fdc:'Frecuente'},
+      crossNote:'Las mutaciones en PBP3 son cada vez más reconocidas en E. coli productores de NDM y frecuentemente confieren resistencia cruzada entre ATM/AVI y FDC, dejando opciones terapéuticas muy limitadas.',
+      context:'La resistencia a ATM/AVI es particularmente preocupante en E. coli NDM-5. Un caso documentó incremento de CMI >8 veces tras tratamiento con CAZ/AVI + aztreonam. La resistencia en K. pneumoniae productora de NDM es solo anecdótica. Se ha descrito en Providencia spp. también.',
+      combo:'Descrito durante CAZ/AVI + aztreonam'
+    },
+    'kpc_oxa|imi_rel':{
+      risk:'high',riskLabel:'ALTO',rate:'78 aislados reportados',
+      cases:'Diseminación clonal documentada',
+      geo:'Italia',
+      mechs:['Coproducción KPC + OXA-181','Modificaciones Ω-loop en KPC-3 (para CAZ/AVI y FDC)','Actividad OXA-181 no inhibida por relebactam ni vaborbactam'],
+      cross:{mvb:'Sí',caz_avi:'Sí',fdc:'Sí'},
+      crossNote:'La coproducción de KPC + OXA-181 confiere resistencia simultánea a IMI/REL, MVB, CAZ/AVI y FDC. Opciones terapéuticas extremadamente limitadas.',
+      context:'La co-producción de múltiples carbapenemasas representa el escenario más complejo. OXA-181 no es inhibida por vaborbactam ni relebactam, confiriendo resistencia a MVB e IMI/REL independientemente de las variantes KPC.',
+      combo:'—'
+    },
+    'kpc_oxa|mvb':{
+      risk:'high',riskLabel:'ALTO',rate:'78 aislados reportados',
+      cases:'Diseminación clonal documentada',
+      geo:'Italia',
+      mechs:['Coproducción KPC + OXA-181','OXA-181 no inhibida por vaborbactam'],
+      cross:{imi_rel:'Sí',caz_avi:'Sí',fdc:'Sí'},
+      crossNote:'Mismo escenario que IMI/REL. La doble carbapenemasa confiere pan-resistencia a los nuevos BL/BLI.',
+      context:'Vaborbactam no inhibe carbapenemasas de clase D como OXA-181. La presencia simultánea de KPC facilita resistencia cruzada a CAZ/AVI y FDC por las variantes de Ω-loop.',
+      combo:'—'
+    },
+    'kpc_oxa|caz_avi':{
+      risk:'high',riskLabel:'ALTO',rate:'Mayoría resistentes',
+      cases:'78 aislados, mayoría resistentes a CAZ/AVI',
+      geo:'Italia',
+      mechs:['Variantes KPC-3 con mutaciones Ω-loop','OXA-181 adicional (no inhibida por avibactam a concentraciones terapéuticas)'],
+      cross:{mvb:'Sí',imi_rel:'Sí',fdc:'Sí'},
+      crossNote:'Pan-resistencia a nuevos BL/BLI.',
+      context:'En co-productores KPC+OXA-181, la resistencia a CAZ/AVI se debe principalmente a variantes Ω-loop de KPC-3, mientras que la resistencia a MVB e IMI/REL se debe a la OXA-181.',
+      combo:'—'
+    }
+  },
+  strategies: [
+    {title:'Optimización PK/PD',text:'Target: 100% fT >4×CMI. Considerar <strong>infusión continua</strong> y <strong>monitorización de niveles</strong> (TDM). Un estudio demostró reducción significativa de resistencia emergente a CAZ/AVI con TDM agresivo.'},
+    {title:'Control del foco',text:'Drenaje <strong>precoz y completo</strong> del foco infeccioso. Los sitios con penetración reducida (abdomen, pulmón) favorecen concentraciones subóptimas y selección de resistencias.'},
+    {title:'Screening rectal',text:'Conocer el <strong>estado de colonización</strong> permite guiar la terapia empírica. Un frotis rectal negativo tiene VPN 99.9% para bacteriemia por CRE, evitando uso innecesario de nuevos agentes.'},
+    {title:'Epidemiología local',text:'En áreas con <strong>prevalencia de resistencia a CAZ/AVI >10%</strong>, priorizar MVB o IMI/REL empíricamente para KPC.'},
+    {title:'Duración y de-escalada',text:'Reducir la <strong>duración total</strong> de antibioterapia y <strong>de-escalar</strong> cuando sea posible. Estas medidas reducen la presión selectiva.'},
+    {title:'Monitorización microbiológica',text:'<strong>Repetir cultivos</strong> ante fiebre persistente, deterioro clínico, infecciones profundas, bacteriemia persistente o recaída. Considerar cribado rectal en exposiciones prolongadas.'},
+    {title:'Stewardship',text:'Uso racional guiado por <strong>programas de optimización de antimicrobianos</strong> (PROA). Evitar uso empírico innecesario de nuevos agentes.'}
+  ]
+};
+
+// Default/generic results
+function getDefaultResult(enzyme, drug) {
+  const dn = DB.drugs.find(d=>d.id===drug)?.name||drug;
+  const en = DB.enzymes.find(e=>e.id===enzyme)?.name||enzyme;
+  return {
+    risk:'unknown',riskLabel:'DATOS LIMITADOS',rate:'No reportado',
+    cases:'No hay casos específicos publicados para esta combinación',
+    geo:'—',
+    mechs:['Sin mecanismos específicos documentados para esta combinación'],
+    cross:{},crossNote:'Consultar antibiograma y epidemiología local.',
+    context:`No se han reportado casos específicos de resistencia emergente a ${dn} en Enterobacterales productoras de ${en} en la literatura revisada (Falcone et al., CMI 2026). Esto puede reflejar uso limitado, baja frecuencia real, o infradetección.`,
+    combo:'Sin datos'
+  };
+}
+
+let state = {step:1, pathogen:null, enzyme:null, drug:null};
+
+function render() {
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+  const btnBack = document.getElementById('btnBack');
+  const btnNext = document.getElementById('btnNext');
+
+  if(state.step===1){
+    document.getElementById('step1').classList.add('active');
+    renderPathogens();
+    btnBack.disabled=true;
+    btnNext.disabled=!state.pathogen;
+    btnNext.textContent='Siguiente →';
+  } else if(state.step===2){
+    document.getElementById('step2').classList.add('active');
+    renderEnzymes();
+    btnBack.disabled=false;
+    btnNext.disabled=!state.enzyme;
+    btnNext.textContent='Siguiente →';
+  } else if(state.step===3){
+    document.getElementById('step3').classList.add('active');
+    renderDrugs();
+    btnBack.disabled=false;
+    btnNext.disabled=!state.drug;
+    btnNext.textContent='Ver resultado →';
+  } else {
+    document.getElementById('stepResult').classList.add('active');
+    renderResult();
+    btnBack.disabled=false;
+    btnNext.textContent='Nueva consulta';
+  }
+}
+
+function renderPathogens(){
+  const c=document.getElementById('pathogenOpts');
+  c.innerHTML=DB.pathogens.map(p=>`
+    <div class="opt ${state.pathogen===p.id?'selected':''}" onclick="select('pathogen','${p.id}')">
+      <div class="icon pathogen">${p.icon}</div>
+      <div class="info"><h3>${p.name}</h3><p>${p.desc}</p></div>
+    </div>`).join('');
+}
+
+function renderEnzymes(){
+  const c=document.getElementById('enzymeOpts');
+  const avail=DB.enzymes.filter(e=>e.pathogens.includes(state.pathogen));
+  c.innerHTML=avail.map(e=>`
+    <div class="opt ${state.enzyme===e.id?'selected':''}" onclick="select('enzyme','${e.id}')">
+      <div class="icon enzyme">${e.icon}</div>
+      <div class="info"><h3>${e.name}</h3><p>${e.desc}</p></div>
+    </div>`).join('');
+  if(state.enzyme && !avail.find(e=>e.id===state.enzyme)){state.enzyme=null;}
+}
+
+function renderDrugs(){
+  const c=document.getElementById('drugOpts');
+  c.innerHTML=DB.drugs.map(d=>`
+    <div class="opt ${state.drug===d.id?'selected':''}" onclick="select('drug','${d.id}')">
+      <div class="icon drug">${d.icon}</div>
+      <div class="info"><h3>${d.name}</h3><p>${d.desc}</p></div>
+    </div>`).join('');
+}
+
+function select(field,val){
+  state[field]=val;
+  if(field==='pathogen'){state.enzyme=null;state.drug=null;}
+  if(field==='enzyme'){state.drug=null;}
+  render();
+}
+
+function goNext(){
+  if(state.step===4){state={step:1,pathogen:null,enzyme:null,drug:null};render();return;}
+  state.step++;render();
+}
+function goBack(){if(state.step>1){state.step--;render();}}
+
+function renderResult(){
+  const key=`${state.enzyme}|${state.drug}`;
+  const r=DB.results[key]||getDefaultResult(state.enzyme,state.drug);
+  const pName=DB.pathogens.find(p=>p.id===state.pathogen).name;
+  const eName=DB.enzymes.find(e=>e.id===state.enzyme).name;
+  const dName=DB.drugs.find(d=>d.id===state.drug).name;
+
+  // Summary chips
+  document.getElementById('selSummary').innerHTML=`
+    <div class="sel-chip"><div class="dot" style="background:#ef4444"></div>${pName}</div>
+    <div class="sel-chip"><div class="dot" style="background:#fbbf24"></div>${eName}</div>
+    <div class="sel-chip"><div class="dot" style="background:#38bdf8"></div>${dName}</div>`;
+
+  let crossHTML='';
+  if(r.cross && Object.keys(r.cross).length){
+    const crossItems=Object.entries(r.cross).map(([did,status])=>{
+      const dn=DB.drugs.find(d=>d.id===did)?.name||did;
+      let cls='variable';
+      if(status.toLowerCase().includes('sí')||status.toLowerCase().includes('frecuente'))cls='yes';
+      if(status.toLowerCase().includes('sensible'))cls='no';
+      return `<div class="cross-item"><div class="drug-name">${dn}</div><div class="status ${cls}">${status}</div></div>`;
+    }).join('');
+    crossHTML=`<div class="section-title">Resistencia cruzada</div><div class="cross-grid">${crossItems}</div>`;
+    if(r.crossNote) crossHTML+=`<p style="font-size:12px;color:var(--text3);margin-top:8px;line-height:1.5">${r.crossNote}</p>`;
+  }
+
+  const stratHTML=DB.strategies.map((s,i)=>`
+    <div class="strat"><div class="num">${i+1}</div><div class="strat-text"><strong>${s.title}.</strong> ${s.text}</div></div>`).join('');
+
+  document.getElementById('resultContent').innerHTML=`
+    <div class="result-card">
+      <div class="rc-header">
+        <span class="badge ${r.risk}">${r.riskLabel}</span>
+        <span class="rc-title">Riesgo de resistencia emergente</span>
+      </div>
+      <div class="rc-body">
+        <div class="risk-meter"><div class="fill ${r.risk}"></div></div>
+        <p><strong>Tasa reportada:</strong> <span class="rate-text ${r.risk}">${r.rate}</span></p>
+        <p>${r.cases}</p>
+        <p><strong>Distribución geográfica:</strong> ${r.geo}</p>
+        <p><strong>Monoterapia vs combinación:</strong> ${r.combo}</p>
+      </div>
+    </div>
+
+    <div class="section-title">Mecanismos de resistencia</div>
+    <div class="mech-list">${r.mechs.map(m=>`<div class="mech">${m}</div>`).join('')}</div>
+
+    ${crossHTML}
+
+    <div class="section-title">Contexto clínico</div>
+    <div class="result-card"><div class="rc-body"><p>${r.context}</p></div></div>
+
+    <div class="section-title">Estrategias de prevención</div>
+    ${stratHTML}
+
+    <div class="ref">
+      <p><strong>Fuente:</strong> Falcone M, Tiseo G, Shields RK. Resistance development to new anti-Gram negatives antibiotics during treatment. <em>Clin Microbiol Infect</em> 2026;32:536–542.<br>
+      <a href="https://doi.org/10.1016/j.cmi.2026.01.031" target="_blank">doi:10.1016/j.cmi.2026.01.031</a> — Open Access CC BY-NC-ND 4.0</p>
+    </div>`;
+}
+
+render();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js');}
+</script>
+</body>
+</html>
